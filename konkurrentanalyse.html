@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Konkurrentanalyse — Computas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #003459;
+    --bg-deep: #002440;
+    --bg-card: #00416b;
+    --text: #ffffff;
+    --text-dim: rgba(255, 255, 255, 0.65);
+    --text-faint: rgba(255, 255, 255, 0.35);
+    --accent: #29cdff;
+    --accent-glow: rgba(41, 205, 255, 0.25);
+    --line: rgba(41, 205, 255, 0.18);
+    --line-soft: rgba(255, 255, 255, 0.08);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, system-ui, sans-serif;
+    font-weight: 300;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background:
+      radial-gradient(circle at 20% 10%, rgba(41, 205, 255, 0.08), transparent 50%),
+      radial-gradient(circle at 80% 90%, rgba(41, 205, 255, 0.05), transparent 50%),
+      linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
+    background-attachment: fixed;
+    min-height: 100vh;
+    position: relative;
+  }
+
+  /* Subtle grid overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--line-soft) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line-soft) 1px, transparent 1px);
+    background-size: 80px 80px;
+    pointer-events: none;
+    opacity: 0.5;
+    z-index: 0;
+  }
+
+  /* ---------- HEADER ---------- */
+  header {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    padding: 28px 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 100;
+    backdrop-filter: blur(12px);
+    background: rgba(0, 52, 89, 0.6);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .logo-wrap { display: flex; align-items: center; gap: 14px; }
+  .logo-mark {
+    height: 32px;
+    display: flex;
+    align-items: center;
+  }
+  .logo-mark img {
+    height: 100%;
+    width: auto;
+    display: block;
+    /* Make the dark-blue source SVG render as pure white */
+    filter: brightness(0) invert(1);
+  }
+
+  .header-meta {
+    display: flex;
+    gap: 32px;
+    align-items: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--text-dim);
+  }
+  .header-meta .dot {
+    display: inline-block;
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 10px var(--accent);
+    margin-right: 8px;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* ---------- OVERVIEW ---------- */
+  .overview {
+    position: relative;
+    z-index: 1;
+    padding-top: 120px;
+    min-height: 100vh;
+  }
+
+  .hero {
+    padding: 40px 48px 0;
+    max-width: 1400px;
+  }
+  .hero-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .hero-label::before {
+    content: '';
+    width: 24px;
+    height: 1px;
+    background: var(--accent);
+  }
+  .hero-title {
+    font-family: 'Inter', sans-serif;
+    font-size: clamp(2.5rem, 5vw, 4.5rem);
+    font-weight: 200;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    margin-bottom: 20px;
+  }
+  .hero-title em {
+    font-style: normal;
+    color: var(--accent);
+    font-weight: 300;
+  }
+  .hero-sub {
+    font-size: 15px;
+    color: var(--text-dim);
+    max-width: 560px;
+    line-height: 1.6;
+  }
+
+  /* ---------- SHELF ---------- */
+  .shelf-wrap {
+    margin-top: 60px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .shelf {
+    display: flex;
+    gap: 24px;
+    padding: 80px 48px 120px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    perspective: 2000px;
+    cursor: grab;
+    user-select: none;
+  }
+  .shelf.dragging { cursor: grabbing; scroll-snap-type: none; }
+  .shelf::-webkit-scrollbar { display: none; }
+  .shelf.dragging .card { transition: none; }
+
+  /* Arrow navigation */
+  .shelf-arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: rgba(0, 36, 64, 0.7);
+    backdrop-filter: blur(10px);
+    color: var(--text);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    transition: all 0.3s ease;
+    opacity: 1;
+  }
+  .shelf-arrow:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: 0 0 30px var(--accent-glow);
+    transform: translateY(-50%) scale(1.05);
+  }
+  .shelf-arrow:disabled {
+    opacity: 0.2;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+  .shelf-arrow svg { width: 22px; height: 22px; }
+  .shelf-arrow.prev { left: 24px; }
+  .shelf-arrow.next { right: 24px; }
+
+  /* Index list at bottom */
+  .index {
+    position: relative;
+    z-index: 1;
+    padding: 0 48px 80px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    align-items: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+  .index-label {
+    color: var(--text-faint);
+    margin-right: 16px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .index-label::before {
+    content: ''; width: 16px; height: 1px; background: var(--text-faint);
+  }
+  .index-item {
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    padding: 4px 0;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    transition: color 0.25s ease;
+    position: relative;
+  }
+  .index-item:hover { color: var(--text); }
+  .index-item.active { color: var(--accent); }
+  .index-item.active::before {
+    content: '';
+    position: absolute;
+    left: -10px; top: 50%;
+    width: 4px; height: 4px;
+    background: var(--accent);
+    border-radius: 50%;
+    transform: translateY(-50%);
+    box-shadow: 0 0 8px var(--accent);
+  }
+  .index-sep {
+    color: var(--text-faint);
+    opacity: 0.4;
+  }
+
+  .card {
+    flex: 0 0 340px;
+    height: 460px;
+    position: relative;
+    scroll-snap-align: center;
+    cursor: pointer;
+    transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transform-style: preserve-3d;
+    transform-origin: center bottom;
+  }
+
+  .card-inner {
+    position: relative;
+    width: 100%; height: 100%;
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    overflow: hidden;
+    transition: border-color 0.4s ease, box-shadow 0.4s ease;
+  }
+
+  .card:hover .card-inner {
+    border-color: var(--accent);
+    box-shadow: 0 0 40px var(--accent-glow), 0 0 1px var(--accent) inset;
+  }
+
+  .card-thumb {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  /* Branded placeholder — always visible instantly */
+  .card-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .card-placeholder::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle at 30% 20%, rgba(255,255,255,0.08), transparent 50%),
+      radial-gradient(circle at 70% 80%, rgba(0,0,0,0.2), transparent 50%),
+      var(--brand-color, #00416b);
+  }
+  .card-placeholder::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  .card-placeholder-name {
+    position: relative;
+    z-index: 1;
+    font-family: 'Inter', sans-serif;
+    font-weight: 200;
+    font-size: 44px;
+    letter-spacing: -0.03em;
+    color: rgba(255,255,255,0.95);
+    text-align: center;
+    padding: 0 24px;
+    line-height: 1;
+    mix-blend-mode: screen;
+  }
+  .card-thumb img {
+    position: absolute;
+    inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    opacity: 0;
+    transition: opacity 0.8s ease;
+    z-index: 2;
+  }
+  .card-thumb img.loaded { opacity: 1; }
+  .card-thumb::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 40%, rgba(0, 36, 64, 0.95) 100%);
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .card-loader {
+    position: absolute;
+    bottom: 80px; right: 16px;
+    width: 14px; height: 14px;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    z-index: 4;
+    opacity: 0.7;
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  .card-info {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    padding: 24px;
+    z-index: 2;
+  }
+  .card-number {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  .card-name {
+    font-size: 24px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    margin-bottom: 4px;
+  }
+  .card-tagline {
+    font-size: 12px;
+    color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+  }
+
+  .card-corner {
+    position: absolute;
+    top: 16px; right: 16px;
+    width: 28px; height: 28px;
+    border-top: 1px solid var(--accent);
+    border-right: 1px solid var(--accent);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    z-index: 2;
+  }
+  .card:hover .card-corner { opacity: 1; }
+
+  .card-self-badge {
+    position: absolute;
+    top: 16px; right: 16px;
+    padding: 4px 10px;
+    background: var(--accent);
+    color: var(--bg);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    border-radius: 2px;
+    z-index: 3;
+  }
+  .card.is-self {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+  }
+  .card.is-self .card-corner { display: none; }
+
+  .card-url {
+    position: absolute;
+    top: 20px; left: 20px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    z-index: 2;
+  }
+
+  /* Scroll hint */
+  .scroll-hint {
+    position: absolute;
+    bottom: 40px;
+    left: 48px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .scroll-hint .line {
+    width: 40px;
+    height: 1px;
+    background: var(--text-faint);
+    position: relative;
+    overflow: hidden;
+  }
+  .scroll-hint .line::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    animation: slide 2s infinite;
+  }
+  @keyframes slide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+
+  /* ---------- DETAIL VIEW ---------- */
+  .detail {
+    position: fixed;
+    inset: 0;
+    background: var(--bg-deep);
+    z-index: 200;
+    overflow-y: auto;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s ease;
+  }
+  .detail.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .detail-header {
+    position: sticky;
+    top: 0;
+    padding: 28px 48px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 10;
+    backdrop-filter: blur(12px);
+    background: rgba(0, 36, 64, 0.85);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .back-btn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--text);
+    padding: 12px 20px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.3s ease;
+  }
+  .back-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: 0 0 20px var(--accent-glow);
+  }
+  .back-btn svg { width: 14px; height: 14px; transition: transform 0.3s ease; }
+  .back-btn:hover svg { transform: translateX(-4px); }
+
+  .detail-body {
+    padding: 60px 48px 120px;
+    max-width: 1600px;
+    margin: 0 auto;
+  }
+
+  .detail-hero {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 60px;
+    margin-bottom: 80px;
+    align-items: start;
+  }
+
+  .detail-preview {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    position: relative;
+    overflow: hidden;
+  }
+  .detail-preview img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    object-position: top center;
+  }
+  .detail-preview-corners {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .detail-preview-corners::before,
+  .detail-preview-corners::after {
+    content: '';
+    position: absolute;
+    width: 20px; height: 20px;
+    border-color: var(--accent);
+  }
+  .detail-preview-corners::before {
+    top: -1px; left: -1px;
+    border-top: 1px solid var(--accent);
+    border-left: 1px solid var(--accent);
+  }
+  .detail-preview-corners::after {
+    bottom: -1px; right: -1px;
+    border-bottom: 1px solid var(--accent);
+    border-right: 1px solid var(--accent);
+  }
+
+  .detail-intro-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 16px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .detail-intro-label::before {
+    content: ''; width: 24px; height: 1px; background: var(--accent);
+  }
+
+  .detail-name {
+    font-size: clamp(2.5rem, 5vw, 4rem);
+    font-weight: 200;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    margin-bottom: 16px;
+  }
+
+  .detail-tagline {
+    font-size: 18px;
+    color: var(--text-dim);
+    line-height: 1.5;
+    margin-bottom: 32px;
+    font-weight: 300;
+  }
+
+  .detail-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--accent);
+    text-decoration: none;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+    transition: border-color 0.3s ease;
+  }
+  .detail-link:hover { border-color: var(--accent); }
+
+  /* Info grid */
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    margin-bottom: 60px;
+  }
+
+  .info-cell {
+    background: var(--bg);
+    padding: 32px 28px;
+    position: relative;
+  }
+
+  .info-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 16px;
+  }
+
+  .info-content {
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--text);
+    font-weight: 300;
+  }
+
+  /* Swatches */
+  .swatches {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .swatch {
+    width: 32px; height: 32px;
+    border: 1px solid var(--line-soft);
+    position: relative;
+  }
+  .swatch::after {
+    content: attr(data-color);
+    position: absolute;
+    bottom: -18px; left: 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    color: var(--text-faint);
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+
+  /* Quick nav bottom */
+  .quick-nav {
+    padding-top: 60px;
+    border-top: 1px solid var(--line);
+    margin-top: 40px;
+  }
+  .quick-nav-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 24px;
+  }
+  .quick-nav-items {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    padding-bottom: 20px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent) transparent;
+  }
+  .quick-nav-item {
+    flex: 0 0 auto;
+    padding: 10px 16px;
+    border: 1px solid var(--line);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: transparent;
+  }
+  .quick-nav-item:hover,
+  .quick-nav-item.active {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    header { padding: 20px 24px; }
+    .header-meta { display: none; }
+    .hero { padding: 40px 24px 0; }
+    .shelf { padding: 60px 24px 100px; gap: 16px; }
+    .card { flex: 0 0 280px; height: 400px; }
+    .scroll-hint { left: 24px; }
+    .detail-header { padding: 20px 24px; }
+    .detail-body { padding: 40px 24px 80px; }
+    .detail-hero { grid-template-columns: 1fr; gap: 32px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-wrap">
+    <div class="logo-mark">
+      <img src="https://computas.com/wp-content/uploads/2026/02/Computas_logo_liggende.png" alt="Computas">
+    </div>
+  </div>
+  <div class="header-meta">
+    <span><span class="dot"></span>LIVE DATA</span>
+    <span id="update-date">—</span>
+    <span>13 / AKTØRER</span>
+  </div>
+</header>
+
+<main class="overview" id="overview">
+  <section class="hero">
+    <div class="hero-label">Konkurrentanalyse &nbsp;·&nbsp; Q2 2026</div>
+    <h1 class="hero-title">Hvem vi <em>måler oss</em><br>mot i markedet.</h1>
+    <p class="hero-sub">Et levende bilde av hvordan konkurrenter i det norske IT-konsulentmarkedet presenterer seg selv — visuelt, verbalt og strategisk. Skjermdumper hentes direkte fra deres nåværende forsider.</p>
+  </section>
+
+  <div class="shelf-wrap">
+    <button class="shelf-arrow prev" id="arrow-prev" aria-label="Forrige">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M15 18l-6-6 6-6"/>
+      </svg>
+    </button>
+    <div class="shelf" id="shelf"></div>
+    <button class="shelf-arrow next" id="arrow-next" aria-label="Neste">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 18l6-6-6-6"/>
+      </svg>
+    </button>
+    <div class="scroll-hint">
+      <span>Dra · Piltaster · Scroll</span>
+      <span class="line"></span>
+    </div>
+  </div>
+
+  <nav class="index" id="index">
+    <span class="index-label">Indeks</span>
+  </nav>
+</main>
+
+<!-- DETAIL VIEW -->
+<section class="detail" id="detail">
+  <div class="detail-header">
+    <div class="logo-wrap">
+      <div class="logo-mark">
+        <img src="https://computas.com/wp-content/uploads/2026/02/Computas_logo_liggende.png" alt="Computas">
+      </div>
+    </div>
+    <button class="back-btn" onclick="closeDetail()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M19 12H5M12 19l-7-7 7-7"/>
+      </svg>
+      Tilbake til oversikten
+    </button>
+  </div>
+  <div class="detail-body" id="detail-body"></div>
+</section>
+
+<script>
+const competitors = [
+  {
+    id: 'computas',
+    name: 'Computas',
+    url: 'https://www.computas.com',
+    urlDisplay: 'computas.com',
+    isSelf: true,
+    tagline: 'Technology for a better tomorrow',
+    brandingMessage: 'Norsk konsulenthus med fagdybde i IT, AI, design og rådgivning. Posisjonerer oss i skjæringspunktet mellom teknologi, bærekraft og samfunnsnytte — med lang historikk i offentlig sektor og store forvaltninger.',
+    toneOfVoice: 'Kompetent, nysgjerrig og menneskelig. Snakker om håndverk, tverrfaglighet og ansvar. Balanserer det fagtunge med et varmt "vi".',
+    designStyle: 'Dyp Computas-blå (#003459) som signatur, kombinert med en lys cyan (#29CDFF) for energi. Rent, redaksjonelt og bygget rundt tydelig typografi og ansattfotografi.',
+    audience: 'Offentlig sektor, helse, finans, energi og forsvar. Virksomheter som verdsetter kontinuitet, sikkerhet og dyp domenekompetanse.',
+    differentiator: '40+ års norsk forankring. Tung i offentlig sektor (NAV, Skatt, Politiet m.fl.). Bredde fra AI og sky til design og forretningsrådgivning — under ett tak.',
+    colors: ['#003459', '#29CDFF', '#FFFFFF']
+  },
+  {
+    id: 'bouvet',
+    name: 'Bouvet',
+    url: 'https://www.bouvet.no',
+    urlDisplay: 'bouvet.no',
+    tagline: 'Vi går foran og bygger fremtidens samfunn',
+    brandingMessage: 'Norskeid, ledende konsulentselskap innen IT, rådgivning, design og kommunikasjon. Forsiden løfter AI-skiftet og samfunnsbygging: "Vi jobber sammen, vi leverer sammen, og vi lykkes sammen."',
+    toneOfVoice: 'Varm, trygg og samfunnsorientert. Fellesskap og nasjonalt oppdrag står i front — "sammen" går igjen. Tydelig norsk, lite fagsjargong utad.',
+    designStyle: 'Lyse flater med dyp marine (#1C3A6E) og signaturrødt som aksent. Store fotografier av reelle ansatte og kunder. Rolig, redaksjonelt preg.',
+    audience: 'Offentlig sektor, energi, samferdsel, finans. Store virksomheter som vektlegger pålitelighet og norsk forankring.',
+    differentiator: 'Norskeid og norskforankret. Sterk i kritisk infrastruktur og offentlig sektor. Bredde fra tech til design og kommunikasjon.',
+    colors: ['#1C3A6E', '#E63946', '#FFFFFF']
+  },
+  {
+    id: 'bekk',
+    name: 'Bekk',
+    url: 'https://www.bekk.no',
+    urlDisplay: 'bekk.no',
+    tagline: 'Når alle kan bygge alt, må noen forstå.',
+    brandingMessage: 'Posisjonerer seg tungt inn i AI-skiftet: "Vi kan AI. Og vi forstår hva skiftet krever av strategi, organisering og gjennomføring." Fordeler budskapet på to søyler: "Teknologi, design og produktledelse" og "Management consulting".',
+    toneOfVoice: 'Skarpt, kresent og reflektert. Skriver som noen som har tenkt lenge på et problem før de publiserer. Fagtungt, men ikke tørt.',
+    designStyle: 'Signaturgrønn (skarp, nesten lime) mot mørk bakgrunn. Typografisk ambisiøst, redaksjonelt preg. Bruker egendesignet bildespråk. Tydelig forskjellig fra konsulent-mainstream.',
+    audience: 'Nordiske blue-chip-kunder (finans, energi, handel) + Oslo/Trondheim-miljøet. Også et sterkt utvikler-merke.',
+    differentiator: 'Anerkjent fagmiljø, sterk designarv, og nå en tydelig AI-strategi-posisjonering. Partnerskapsstruktur.',
+    colors: ['#C5E86C', '#0A0A0A', '#FFFFFF']
+  },
+  {
+    id: 'knowit',
+    name: 'Knowit',
+    url: 'https://www.knowit.no',
+    urlDisplay: 'knowit.no',
+    tagline: 'Let\'s reshape it',
+    brandingMessage: '"Building the future takes a whole set of digitalization skills. Welcome to our world." Organisert rundt fire forretningsområder: Solutions, Experience, Insight og Connectivity. Tverrfaglig posisjonering mot bærekraftig og humant samfunn.',
+    toneOfVoice: 'Internasjonal, visjonsdrevet og action-orientert. "Reshape", "building the future" — kort, imperativt engelsk. Mer abstrakt enn de norske aktørene.',
+    designStyle: 'Strek mot sort, med signaturgrønn som aksent. Ryddig, lett konsern-nordisk. Store heltebilder og video. Tydelig konsernidentitet.',
+    audience: 'Store nordiske virksomheter, offentlig sektor, EU-markedet.',
+    differentiator: 'Størrelse og geografisk spredning i Norden + DE/PL. Børsnotert. Fire spesialiserte søyler gir dybde på tvers.',
+    colors: ['#CFE870', '#111111', '#FFFFFF']
+  },
+  {
+    id: 'netlight',
+    name: 'Netlight',
+    url: 'https://www.netlight.com',
+    urlDisplay: 'netlight.com',
+    tagline: 'Co-creating the future',
+    brandingMessage: '"Since 1999, we have helped ambitious companies turn bold ideas into measurable outcomes. Combining strategy, technology, and execution, we work with you, not for you." Sammenligner seg med "horse and rider" — partnerskap framfor leveranse.',
+    toneOfVoice: 'Internasjonal, lett intellektuell og relasjonsdrevet. "With you, not for you" er mantraet. Like mye kandidat- som kundehenvendelse.',
+    designStyle: 'Mørkt, kurert og minimalistisk. Svarte flater, hvit typografi, skarp fotografi og bevegelsesvideo. Tydelig paneuropeisk signatur.',
+    audience: 'Ambisiøse tech-drevne kunder på tvers av Europa — bank/finans, media, industri.',
+    differentiator: 'Flat, paneuropeisk meritokrati-struktur. 2 200 konsulenter i 15 kontorer og 10 land. Internasjonal mobilitet som rekrutteringsargument.',
+    colors: ['#000000', '#FFFFFF', '#E0E0E0']
+  },
+  {
+    id: 'miles',
+    name: 'Miles',
+    url: 'https://www.miles.no',
+    urlDisplay: 'miles.no',
+    tagline: 'Vi elsker å løse utfordringer!',
+    brandingMessage: '"Vi er et verdidrevet konsulentselskap med lidenskap for teknologi, mennesker og veien mot de gode løsningene." Kulturen — "innivarmen" — er selve differensiatoren. Bruker verdier like tungt i salg som rekruttering.',
+    toneOfVoice: 'Varm, personlig og usminket. "Vi" og "du". Humor og selvironi dukker opp der andre er stive.',
+    designStyle: 'Korall/laks som signatur mot lyse flater. Mye reelt menneskefotografi, organiske former, håndtegnet feel. Bevisst uformell — motsatsen til corporate-konsulentbransjen.',
+    audience: 'Mid-to-large norske kunder som velger kultur og relasjon framfor timesats.',
+    differentiator: 'Konsistent topp i "Great Place to Work". Desentralisert drift med byer som egne fellesskap. ~300 ansatte.',
+    colors: ['#FF6B5B', '#2D2D2D', '#FFFFFF']
+  },
+  {
+    id: 'soprasteria',
+    name: 'Sopra Steria',
+    url: 'https://www.soprasteria.no',
+    urlDisplay: 'soprasteria.no',
+    tagline: 'Vi skaper fremtidens virksomheter',
+    brandingMessage: '"Norges ledende konsulentselskap innen digitalisering, innovasjon og bærekraft." Global signatur "The world is how we shape it" kobles til norsk posisjonering. 3 400 i Norge, 51 000 globalt.',
+    toneOfVoice: 'Korporativ, selvsikker og global. Transformasjon, ambisjon, bærekraft. Tydelig konsernstemme med norsk forankring.',
+    designStyle: 'Strukturert og moderne corporate. Rødt og svart mot hvit bakgrunn. Mye abstrakt grafikk med gradienter og geometri.',
+    audience: 'Store virksomheter og offentlig sektor i Europa. Sterk innen bank, forsvar og offentlig.',
+    differentiator: 'Europeisk skala, full tjenestespekter fra strategi til drift. En av de største spillerne i norsk offentlig sektor.',
+    colors: ['#E4002B', '#1A1A1A', '#FFFFFF']
+  },
+  {
+    id: 'capgemini',
+    name: 'Capgemini',
+    url: 'https://www.capgemini.com/no-no/',
+    urlDisplay: 'capgemini.com/no-no',
+    tagline: 'Make it real',
+    brandingMessage: 'Global tech-gigant som har gått fra "Get the future you want" til det mer konkrete "Make it real". Mindre løfte, mer levering. Tung på AI, sky og data som hevstang for transformasjon.',
+    toneOfVoice: 'Optimistisk, fremtidsrettet og handlingsorientert. Tydelig internasjonal stemme — norsk innhold er i stor grad oversettelse. "Reimagine", "next", "real".',
+    designStyle: 'Signatur-gradient fra dyp Capgemini-blå til fiolett og magenta. Moderne og dynamisk, store heltebilder og video. Konsekvent globalt merkesystem.',
+    audience: 'Fortune 500 og store skandinaviske virksomheter. Sterk innen bank/finans, industri og offentlig.',
+    differentiator: 'Global skala (340k+ ansatte), tung AI/sky-ekspertise, kreativt anker i Frog og Cambridge Consultants.',
+    colors: ['#0070AD', '#750D8C', '#FF6D7E']
+  },
+  {
+    id: 'accenture',
+    name: 'Accenture',
+    url: 'https://www.accenture.com/no-en',
+    urlDisplay: 'accenture.com/no-en',
+    tagline: 'Let there be change',
+    brandingMessage: 'Verdens største konsulenthus kjører tungt på AI-skiftet: "Reshape your future with AI". Rammeverket "360° VALUE" knytter strategi, teknologi, operasjoner og talent sammen.',
+    toneOfVoice: 'Ambisiøs, datadrevet og forskningsbasert. "Technology Vision"-rapportene er stemmen. Korporativ autoritet uten å være stiv.',
+    designStyle: 'Magenta/lilla som kraftig signaturfarge. Mye bevegelse, video og interaktivitet. Forside fungerer som en tech-publikasjon — gjennomført og premium.',
+    audience: 'Fortune Global 500, offentlig sektor i store land. Topp-tung salgsmotor mot C-suite.',
+    differentiator: 'Global skala uten like (730k+ ansatte). Tungt forskningsapparat, og kreativ kraft i Accenture Song (tidl. Droga5).',
+    colors: ['#A100FF', '#000000', '#FFFFFF']
+  },
+  {
+    id: 'webstep',
+    name: 'Webstep',
+    url: 'https://www.webstep.no',
+    urlDisplay: 'webstep.no',
+    tagline: 'Fra nytt til nyttig',
+    brandingMessage: '"Webstep er et teknologihus med pålitelig, fleksibel og erfaren ekspertise." Etablert i 2000, 5 kontorer, OSE-notert siden 2017. Posisjonerer seg som den pragmatiske seniorpartneren.',
+    toneOfVoice: 'Saklig, nøktern og teknisk kompetent. Lite markedsføringssjargong — skriver som den erfarne seniorkonsulenten selv.',
+    designStyle: 'Rent, profesjonelt og lesbart. Nøytralt fargespråk med rød aksent. Fokus på kompetanse og case framfor visuell teatralitet.',
+    audience: 'Teknologitunge miljøer i bank/finans, energi og offentlig. Ofte lange engasjementer.',
+    differentiator: 'Ren tech-fokus (utvikling, data, sky). Medeiermodell som binder seniorkonsulenter. Lokal tilstedeværelse i flere norske byer.',
+    colors: ['#E30613', '#1A1A1A', '#FFFFFF']
+  },
+  {
+    id: 'itera',
+    name: 'Itera',
+    url: 'https://www.itera.com',
+    urlDisplay: 'itera.com',
+    tagline: 'Make a difference',
+    brandingMessage: '"Care. Challenge. Create. That\'s how change happens." Itera posisjonerer seg som et tverrfaglig team av forretningsrådgivere, designere og teknologer — med tydelig verdiforankring.',
+    toneOfVoice: 'Handlingsorientert og varmere enn mange konkurrenter. Tre imperativer (Care / Challenge / Create) bærer budskapet. Forretningsorientert, men ikke stiv.',
+    designStyle: 'Dyp blå med skarp lyseblå/cyan-aksent. Moderne, ryddig layout. Portretter av reelle ansatte og kunder.',
+    audience: 'Mid-market og større nordiske virksomheter. Bank/finans, retail og offentlig.',
+    differentiator: 'Tverrfaglighet under ett tak: tech + design + kommunikasjon + performance marketing. Børsnotert.',
+    colors: ['#0050C8', '#00B5E2', '#FFFFFF']
+  },
+  {
+    id: 'kantega',
+    name: 'Kantega',
+    url: 'https://www.kantega.no',
+    urlDisplay: 'kantega.no',
+    tagline: 'Kantegas verden',
+    brandingMessage: '100 % ansatteid utviklingshus. Forsiden ramme bygges rundt "Folkene", ansatteid og "bærekraft i tre dimensjoner: teknologi, demokrati og miljø". 22 år, tre byer, 180 eiere.',
+    toneOfVoice: 'Rolig, reflektert og samfunnsorientert. "Vi tenker over det vi gjør". Mye prosa, lite slagord.',
+    designStyle: 'Redaksjonelt og rent. Fjellgrønt mot off-white — en nikk til navnet (kant av geologi). Fotografi av reelle ansatte i arbeid.',
+    audience: 'Offentlig sektor (særlig NAV, Skatt), bank og energi. Kunder som verdsetter kontinuitet og verdier.',
+    differentiator: '100 % ansatteid. Tung langsiktig posisjon i offentlig sektor. Tredelt bærekraft (tech + demokrati + miljø) som verdigrunnlag.',
+    colors: ['#2E5A3D', '#F4EFE6', '#1A1A1A']
+  },
+  {
+    id: 'capra',
+    name: 'Capra Consulting',
+    url: 'https://www.capraconsulting.no',
+    urlDisplay: 'capraconsulting.no',
+    tagline: 'I Capra er alle kunder viktige kunder.',
+    brandingMessage: '"Vi utvikler produkter og organisasjoner du kan være stolt av." Del av Capra Group (med Liflig og Fryde). Team Topologies-partner, AWS Advanced Tier Partner. Har "ingen ledergruppe, men autonome team".',
+    toneOfVoice: 'Direkte, ærlig og litt rebelsk. Utfordrer konsernstrukturer og korporat tåke. Bruker humor og selvironi — snakker åpent om lønn, kultur og fagmiljø.',
+    designStyle: 'Sterk signaturfarge (magenta/rosa) som bryter med den blå bransje-monokulturen. Moderne, nettavis-aktig layout. "Anti-corporate"-estetikk.',
+    audience: 'Teknologitunge produktmiljøer — både store (Schibsted, DNB) og oppstart. Et av de sterkeste arbeidsgivermerkene blant utviklere.',
+    differentiator: 'Autonome team uten ledergruppe. Del av Capra Group-modellen. Sterk utvikleridentitet og åpen kultur.',
+    colors: ['#E91E63', '#1A1A1A', '#FFFFFF']
+  }
+];
+
+// Set update date
+const now = new Date();
+const dateStr = now.toLocaleDateString('no-NO', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
+document.getElementById('update-date').textContent = dateStr;
+
+// Multiple screenshot sources — try in order until one loads.
+// WordPress mshots is typically fastest and most reliable; thum.io and microlink as fallbacks.
+function screenshotSources(siteUrl, width = 800) {
+  const clean = siteUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  const encoded = encodeURIComponent('https://' + clean);
+  return [
+    `https://s0.wp.com/mshots/v1/${encoded}?w=${width}&h=${Math.round(width * 0.75)}`,
+    `https://image.thum.io/get/width/${width}/crop/1000/noanimate/${clean}`,
+    `https://api.microlink.io/?url=https://${clean}&screenshot=true&meta=false&embed=screenshot.url&viewport.width=1280&viewport.height=960`
+  ];
+}
+
+// Build shelf
+const shelf = document.getElementById('shelf');
+competitors.forEach((c, i) => {
+  const card = document.createElement('div');
+  card.className = 'card' + (c.isSelf ? ' is-self' : '');
+  const brandColor = c.colors && c.colors[0] ? c.colors[0] : '#00416b';
+  const sources = screenshotSources(c.url, 800);
+  const badge = c.isSelf ? `<div class="card-self-badge">OSS</div>` : `<div class="card-corner"></div>`;
+  card.innerHTML = `
+    <div class="card-inner">
+      <div class="card-thumb" style="--brand-color: ${brandColor}">
+        <div class="card-placeholder">
+          <div class="card-placeholder-name">${c.name}</div>
+        </div>
+        <div class="card-loader"></div>
+        <img data-sources='${JSON.stringify(sources)}' alt="${c.name} forside">
+      </div>
+      ${badge}
+      <div class="card-url">${c.urlDisplay}</div>
+      <div class="card-info">
+        <div class="card-number">${String(i + 1).padStart(2, '0')} / ${String(competitors.length).padStart(2, '0')}</div>
+        <div class="card-name">${c.name}</div>
+        <div class="card-tagline">${c.tagline}</div>
+      </div>
+    </div>
+  `;
+  card.addEventListener('click', () => openDetail(c.id));
+  shelf.appendChild(card);
+});
+
+// Try multiple screenshot sources in order, fall back on error or timeout
+function loadWithFallback(img, sources, onSuccess, onAllFailed, timeoutMs = 8000) {
+  let idx = 0;
+  let timeout;
+  function tryNext() {
+    if (idx >= sources.length) {
+      if (onAllFailed) onAllFailed();
+      return;
+    }
+    const src = sources[idx++];
+    clearTimeout(timeout);
+    timeout = setTimeout(() => {
+      img.src = ''; // abort current
+      tryNext();
+    }, timeoutMs);
+    img.onload = () => {
+      clearTimeout(timeout);
+      // Reject tiny images (often "generating" placeholders from mshots)
+      if (img.naturalWidth < 200 || img.naturalHeight < 150) {
+        tryNext();
+        return;
+      }
+      if (onSuccess) onSuccess(src);
+    };
+    img.onerror = () => {
+      clearTimeout(timeout);
+      tryNext();
+    };
+    img.src = src;
+  }
+  tryNext();
+}
+
+// Lazy-load screenshots with IntersectionObserver
+const imgObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      const img = entry.target;
+      if (img.dataset.sources) {
+        const sources = JSON.parse(img.dataset.sources);
+        delete img.dataset.sources;
+        imgObserver.unobserve(img);
+        const loader = img.parentElement.querySelector('.card-loader');
+        loadWithFallback(img, sources,
+          () => {
+            img.classList.add('loaded');
+            if (loader) loader.remove();
+          },
+          () => {
+            // All sources failed — keep branded placeholder
+            if (loader) loader.remove();
+          }
+        );
+      }
+    }
+  });
+}, { rootMargin: '300px' });
+
+document.querySelectorAll('.card-thumb img').forEach(img => imgObserver.observe(img));
+
+// Fan/arc effect on scroll
+const shelfEl = document.getElementById('shelf');
+function updateFan() {
+  const rect = shelfEl.getBoundingClientRect();
+  const centerX = rect.left + rect.width / 2;
+  shelfEl.querySelectorAll('.card').forEach(card => {
+    const cr = card.getBoundingClientRect();
+    const cardCenter = cr.left + cr.width / 2;
+    const distance = (cardCenter - centerX) / rect.width;
+    const rotation = distance * 14;
+    const scale = 1 - Math.min(Math.abs(distance) * 0.12, 0.18);
+    const translateY = Math.abs(distance) * 30;
+    card.style.transform = `rotate(${rotation}deg) scale(${scale}) translateY(${translateY}px)`;
+  });
+}
+shelfEl.addEventListener('scroll', updateFan, { passive: true });
+window.addEventListener('resize', updateFan);
+requestAnimationFrame(updateFan);
+
+// Auto-center first card
+setTimeout(() => {
+  const firstCard = shelfEl.querySelector('.card');
+  if (firstCard) {
+    const offset = firstCard.offsetLeft - (shelfEl.clientWidth - firstCard.clientWidth) / 2;
+    shelfEl.scrollTo({ left: offset, behavior: 'smooth' });
+  }
+}, 300);
+
+// ---------- NAVIGATION: arrows, keyboard, drag, index ----------
+
+function getCardIndexAtCenter() {
+  const center = shelfEl.scrollLeft + shelfEl.clientWidth / 2;
+  let closest = 0, minDist = Infinity;
+  Array.from(shelfEl.children).forEach((card, i) => {
+    const cardCenter = card.offsetLeft + card.offsetWidth / 2;
+    const dist = Math.abs(cardCenter - center);
+    if (dist < minDist) { minDist = dist; closest = i; }
+  });
+  return closest;
+}
+
+function scrollToIndex(i, behavior = 'smooth') {
+  const card = shelfEl.children[i];
+  if (!card) return;
+  const offset = card.offsetLeft - (shelfEl.clientWidth - card.clientWidth) / 2;
+  shelfEl.scrollTo({ left: offset, behavior });
+}
+
+function stepShelf(direction) {
+  const current = getCardIndexAtCenter();
+  const next = Math.max(0, Math.min(competitors.length - 1, current + direction));
+  scrollToIndex(next);
+}
+
+// Arrow buttons
+const arrowPrev = document.getElementById('arrow-prev');
+const arrowNext = document.getElementById('arrow-next');
+arrowPrev.addEventListener('click', () => stepShelf(-1));
+arrowNext.addEventListener('click', () => stepShelf(1));
+
+function updateArrowStates() {
+  const maxScroll = shelfEl.scrollWidth - shelfEl.clientWidth;
+  arrowPrev.disabled = shelfEl.scrollLeft <= 5;
+  arrowNext.disabled = shelfEl.scrollLeft >= maxScroll - 5;
+}
+shelfEl.addEventListener('scroll', updateArrowStates, { passive: true });
+window.addEventListener('resize', updateArrowStates);
+setTimeout(updateArrowStates, 500);
+
+// Keyboard navigation (when detail view is closed and no input focused)
+document.addEventListener('keydown', (e) => {
+  const detailOpen = document.getElementById('detail').classList.contains('open');
+  if (detailOpen) return;
+  const tag = (document.activeElement && document.activeElement.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); stepShelf(-1); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); stepShelf(1); }
+  else if (e.key === 'Home') { e.preventDefault(); scrollToIndex(0); }
+  else if (e.key === 'End') { e.preventDefault(); scrollToIndex(competitors.length - 1); }
+});
+
+// Drag-to-scroll (mouse + touch via pointer events)
+// Key: do NOT use setPointerCapture — it breaks click synthesis on cards.
+// Use document-level move/up listeners so we don't miss events when pointer leaves shelf.
+let pointerDown = false;
+let dragStartX = 0;
+let dragStartScroll = 0;
+let dragMoved = 0;
+let isDragging = false;
+const DRAG_THRESHOLD = 8; // px before we treat as drag vs click
+
+shelfEl.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('.shelf-arrow')) return;
+  if (e.button !== undefined && e.button !== 0) return; // left button only
+  pointerDown = true;
+  isDragging = false;
+  dragStartX = e.clientX;
+  dragStartScroll = shelfEl.scrollLeft;
+  dragMoved = 0;
+});
+
+document.addEventListener('pointermove', (e) => {
+  if (!pointerDown) return;
+  const dx = e.clientX - dragStartX;
+  dragMoved = Math.abs(dx);
+  if (dragMoved > DRAG_THRESHOLD) {
+    if (!isDragging) {
+      isDragging = true;
+      shelfEl.classList.add('dragging');
+    }
+    shelfEl.scrollLeft = dragStartScroll - dx;
+    e.preventDefault();
+  }
+});
+
+document.addEventListener('pointerup', () => {
+  if (!pointerDown) return;
+  pointerDown = false;
+  const wasDrag = isDragging;
+  isDragging = false;
+  shelfEl.classList.remove('dragging');
+  if (wasDrag) {
+    scrollToIndex(getCardIndexAtCenter());
+    // Suppress the click that follows the drag
+    const blocker = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+    shelfEl.addEventListener('click', blocker, { capture: true, once: true });
+  }
+});
+
+document.addEventListener('pointercancel', () => {
+  pointerDown = false;
+  isDragging = false;
+  shelfEl.classList.remove('dragging');
+});
+
+// Native image drag on cards interferes with scroll-drag — kill it
+shelfEl.querySelectorAll('img').forEach(img => img.setAttribute('draggable', 'false'));
+shelfEl.addEventListener('dragstart', (e) => e.preventDefault());
+
+// Build index list at bottom
+const indexEl = document.getElementById('index');
+competitors.forEach((c, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'index-item';
+  btn.dataset.index = i;
+  btn.textContent = `${String(i + 1).padStart(2, '0')} ${c.name}`;
+  btn.addEventListener('click', () => scrollToIndex(i));
+  indexEl.appendChild(btn);
+  if (i < competitors.length - 1) {
+    const sep = document.createElement('span');
+    sep.className = 'index-sep';
+    sep.textContent = '·';
+    indexEl.appendChild(sep);
+  }
+});
+
+function updateActiveIndex() {
+  const idx = getCardIndexAtCenter();
+  indexEl.querySelectorAll('.index-item').forEach((el, i) => {
+    el.classList.toggle('active', i === idx);
+  });
+}
+shelfEl.addEventListener('scroll', updateActiveIndex, { passive: true });
+setTimeout(updateActiveIndex, 500);
+
+// DETAIL VIEW
+function openDetail(id) {
+  const c = competitors.find(x => x.id === id);
+  if (!c) return;
+  const body = document.getElementById('detail-body');
+  const quickNav = competitors.map(x => `
+    <button class="quick-nav-item ${x.id === id ? 'active' : ''}" onclick="openDetail('${x.id}')">${x.name}</button>
+  `).join('');
+  const swatches = c.colors.map(col => `<span class="swatch" data-color="${col}" style="background:${col}"></span>`).join('');
+
+  body.innerHTML = `
+    <div class="detail-hero">
+      <div>
+        <div class="detail-intro-label">${String(competitors.indexOf(c) + 1).padStart(2, '0')} · Konkurrentprofil</div>
+        <h1 class="detail-name">${c.name}</h1>
+        <p class="detail-tagline">${c.tagline}</p>
+        <a class="detail-link" href="${c.url}" target="_blank" rel="noopener">
+          ${c.urlDisplay}
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M7 17L17 7M7 7h10v10"/>
+          </svg>
+        </a>
+      </div>
+      <div class="detail-preview" style="--brand-color: ${c.colors && c.colors[0] ? c.colors[0] : '#00416b'}">
+        <div class="card-placeholder">
+          <div class="card-placeholder-name">${c.name}</div>
+        </div>
+        <img id="detail-img" data-sources='${JSON.stringify(screenshotSources(c.url, 1600))}' alt="${c.name} forside" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top center;opacity:0;transition:opacity .8s ease;z-index:2;">
+        <div class="detail-preview-corners"></div>
+      </div>
+    </div>
+
+    <div class="info-grid">
+      <div class="info-cell">
+        <div class="info-label">Branding · Hovedbudskap</div>
+        <div class="info-content">${c.brandingMessage}</div>
+      </div>
+      <div class="info-cell">
+        <div class="info-label">Tone of Voice</div>
+        <div class="info-content">${c.toneOfVoice}</div>
+      </div>
+      <div class="info-cell">
+        <div class="info-label">Design · Visuell stil</div>
+        <div class="info-content">${c.designStyle}<div class="swatches">${swatches}</div></div>
+      </div>
+      <div class="info-cell">
+        <div class="info-label">Målgruppe</div>
+        <div class="info-content">${c.audience}</div>
+      </div>
+      <div class="info-cell">
+        <div class="info-label">Differensiator</div>
+        <div class="info-content">${c.differentiator}</div>
+      </div>
+      <div class="info-cell">
+        <div class="info-label">Forsidetagline</div>
+        <div class="info-content">"${c.tagline}"</div>
+      </div>
+    </div>
+
+    <div class="quick-nav">
+      <div class="quick-nav-label">Hopp til annen konkurrent</div>
+      <div class="quick-nav-items">${quickNav}</div>
+    </div>
+  `;
+
+  document.getElementById('detail').classList.add('open');
+  document.getElementById('detail').scrollTop = 0;
+  document.body.style.overflow = 'hidden';
+
+  // Kick off detail screenshot loading with fallback chain
+  const detailImg = document.getElementById('detail-img');
+  if (detailImg && detailImg.dataset.sources) {
+    const sources = JSON.parse(detailImg.dataset.sources);
+    delete detailImg.dataset.sources;
+    loadWithFallback(detailImg, sources, () => {
+      detailImg.style.opacity = '1';
+    });
+  }
+}
+
+function closeDetail() {
+  document.getElementById('detail').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+// ESC to close detail
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeDetail();
+});
+</script>
+
+</body>
+</html>
